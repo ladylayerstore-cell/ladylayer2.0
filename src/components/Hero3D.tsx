@@ -1,4 +1,4 @@
-import { useRef, useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { motion, useScroll, useTransform } from 'motion/react';
 
@@ -41,8 +41,6 @@ export function Hero3D() {
         <div className="absolute inset-0 bg-gradient-to-b from-black/50 via-purple-950/30 to-black/70"></div>
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(236,72,153,0.1),transparent_70%)]"></div>
       </div>
-
-      {/* 3D Canvas Background - REMOVED */}
 
       {/* Content */}
       <motion.div

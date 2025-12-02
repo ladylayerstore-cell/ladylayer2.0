@@ -1,7 +1,8 @@
-import { useState, useRef, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { Heart, Minus, Plus, Package, Truck, RotateCcw, Shield } from 'lucide-react';
 import { motion } from 'motion/react';
 import { Link } from 'react-router-dom';
+import { useAuth } from '../contexts/AuthContext';
 
 interface ProductDetailProps {
   product: {
@@ -20,200 +21,189 @@ interface ProductDetailProps {
 }
 
 export function ProductDetail({ product, onAddToCart }: ProductDetailProps) {
-  const [selectedColor, setSelectedColor] = useState(product.colors[0]);
+  const { isInWishlist, addToWishlist, removeFromWishlist, isAuthenticated } = useAuth();
+  const [selectedColor, setSelectedColor] = useState(product.colors?.[0] || { name: 'Default', value: '#000000', image: '' });
   const [selectedSize, setSelectedSize] = useState('');
   const [quantity, setQuantity] = useState(1);
-  const [isFavorite, setIsFavorite] = useState(false);
-  const [rotation, setRotation] = useState(0);
-  const [isDragging, setIsDragging] = useState(false);
-  const [startX, setStartX] = useState(0);
-  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [isFavorite, setIsFavorite] = useState(isInWishlist(product.id));
+
+  useEffect(() => {
+    setIsFavorite(isInWishlist(product.id));
+  }, [product.id, isInWishlist]);
+
+  const handleToggleFavorite = async () => {
+    if (!isAuthenticated) {
+      alert('Please login to add items to your wishlist');
+      return;
+    }
+
+    if (isFavorite) {
+      await removeFromWishlist(product.id);
+    } else {
+      await addToWishlist(product.id);
+    }
+    setIsFavorite(!isFavorite);
+  };
 
   const discount = product.originalPrice
     ? Math.round(((product.originalPrice - product.price) / product.originalPrice) * 100)
     : 0;
 
-  // 3D Rotation Effect
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-
-    const img = new Image();
-    img.crossOrigin = 'anonymous';
-    img.src = selectedColor.image;
-
-    img.onload = () => {
-      canvas.width = 400;
-      canvas.height = 600;
-      
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      ctx.save();
-      
-      // Apply rotation transform
-      ctx.translate(canvas.width / 2, canvas.height / 2);
-      ctx.rotate((rotation * Math.PI) / 180);
-      ctx.scale(1 + Math.abs(Math.sin((rotation * Math.PI) / 180)) * 0.2, 1);
-      
-      ctx.drawImage(img, -canvas.width / 2, -canvas.height / 2, canvas.width, canvas.height);
-      ctx.restore();
-    };
-  }, [rotation, selectedColor.image]);
-
-  const handleMouseDown = (e: React.MouseEvent) => {
-    setIsDragging(true);
-    setStartX(e.clientX);
-  };
-
-  const handleMouseMove = (e: React.MouseEvent) => {
-    if (!isDragging) return;
-    const delta = e.clientX - startX;
-    setRotation((prev) => prev + delta * 0.5);
-    setStartX(e.clientX);
-  };
-
-  const handleMouseUp = () => {
-    setIsDragging(false);
-  };
+  // Get current image based on selected color
+  const currentImage = selectedColor?.image || product.images?.[0] || '';
 
   const handleAddToCart = () => {
-    if (!selectedSize) {
+    if (product.sizes && product.sizes.length > 0 && !selectedSize) {
       alert('Please select a size');
       return;
     }
     if (onAddToCart) {
-      onAddToCart(product, selectedSize, selectedColor.name, quantity);
+      onAddToCart(product, selectedSize || 'One Size', selectedColor?.name || 'Default', quantity);
     }
   };
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 pt-28 bg-white min-h-screen">
-      {/* Breadcrumb */}
-      <nav className="flex items-center gap-2 text-sm text-gray-600 mb-8">
-        <Link to="/" className="hover:text-pink-600">Home</Link>
-        <span>/</span>
-        <Link to={`/${product.category.toLowerCase()}`} className="hover:text-pink-600">
-          {product.category}
-        </Link>
-        <span>/</span>
-        <span className="text-gray-900">{product.name}</span>
-      </nav>
+    <div className="min-h-screen bg-gradient-to-b from-black via-purple-950/20 to-black">
+      {/* Header Section - Matching Footer Vibe */}
+      <div className="relative border-b border-white/10">
+        <div className="absolute inset-0 bg-[radial-gradient(circle_at_top,rgba(236,72,153,0.1),transparent_50%)] pointer-events-none"></div>
+        <div className="relative max-w-7xl mx-auto px-6 sm:px-8 lg:px-12 py-6 pt-28">
+          {/* Breadcrumb - Premium Styling */}
+          <nav className="flex items-center gap-2 text-sm" style={{ fontFamily: "'Cormorant Garamond', serif" }}>
+            <Link to="/" className="text-gray-300 hover:text-pink-400 transition-colors duration-300">Home</Link>
+            <span className="text-gray-500">/</span>
+            <Link to={`/${product.category.toLowerCase()}`} className="text-gray-300 hover:text-pink-400 transition-colors duration-300">
+              {product.category}
+            </Link>
+            <span className="text-gray-500">/</span>
+            <span className="text-white">{product.name}</span>
+          </nav>
+        </div>
+      </div>
 
-      <div className="grid lg:grid-cols-2 gap-12">
-        {/* 3D Product Viewer */}
+      {/* Main Content */}
+      <div className="max-w-7xl mx-auto px-6 sm:px-8 lg:px-12 py-12">
+        <div className="grid lg:grid-cols-2 gap-12">
+        {/* Product Image */}
         <div className="space-y-4">
-          <div className="relative bg-gradient-to-br from-pink-50 to-purple-50 rounded-2xl overflow-hidden">
-            <div className="absolute top-4 left-4 z-10 bg-white px-4 py-2 rounded-full shadow-md">
-              <p className="text-sm">Drag to rotate 360°</p>
-            </div>
-            
+          {/* Main Product Image - White Card Container */}
+          <div className="relative">
             {discount > 0 && (
-              <div className="absolute top-4 right-4 z-10 bg-red-600 text-white px-4 py-2 rounded-full">
-                <p className="text-sm">{discount}% OFF</p>
+              <div className="absolute top-4 right-4 z-10 bg-gradient-to-r from-red-600 to-pink-600 text-white px-4 py-2 rounded-full shadow-lg">
+                <p className="text-sm font-semibold">{discount}% OFF</p>
               </div>
             )}
 
-            <canvas
-              ref={canvasRef}
-              className="w-full h-auto cursor-grab active:cursor-grabbing"
-              onMouseDown={handleMouseDown}
-              onMouseMove={handleMouseMove}
-              onMouseUp={handleMouseUp}
-              onMouseLeave={handleMouseUp}
-            />
+            {/* White Card Container with Shadow */}
+            <div className="bg-white rounded-2xl p-8 shadow-2xl shadow-black/20">
+              <div className="relative aspect-[3/4] flex items-center justify-center">
+                <img
+                  src={currentImage}
+                  alt={product.name}
+                  className="max-w-full max-h-full w-auto h-auto object-contain"
+                  style={{ maxHeight: '700px' }}
+                  onError={(e) => {
+                    (e.target as HTMLImageElement).src = 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="400" height="600"%3E%3Crect fill="%23f3f4f6" width="400" height="600"/%3E%3Ctext fill="%239ca3af" font-family="Arial" font-size="16" x="200" y="300" text-anchor="middle" dominant-baseline="middle"%3ENo Image%3C/text%3E%3C/svg%3E';
+                  }}
+                />
+              </div>
+            </div>
           </div>
 
-          {/* Thumbnail Gallery */}
-          <div className="grid grid-cols-4 gap-4">
-            {product.images.map((image, idx) => (
-              <button
-                key={idx}
-                className="aspect-square rounded-lg overflow-hidden border-2 border-gray-200 hover:border-pink-600 transition-colors"
-              >
-                <img src={image} alt={`View ${idx + 1}`} className="w-full h-full object-cover" />
-              </button>
-            ))}
-          </div>
+          {/* Color Thumbnail Gallery - Primary color selector */}
+          {product.colors && product.colors.length > 0 && (
+            <div>
+              <p className="text-sm text-gray-400 mb-3">
+                Color: <span className="text-pink-400 font-semibold">{selectedColor?.name || 'Default'}</span>
+              </p>
+              <div className="grid grid-cols-4 sm:grid-cols-6 gap-3">
+                {product.colors.map((color, idx) => (
+                  <button
+                    key={idx}
+                    onClick={() => setSelectedColor(color)}
+                    className={`aspect-square rounded-lg overflow-hidden border-2 transition-all ${
+                      selectedColor?.name === color.name
+                        ? 'border-pink-400 scale-105 shadow-lg shadow-pink-500/50'
+                        : 'border-white/20 hover:border-pink-400/50'
+                    }`}
+                  >
+                    <img 
+                      src={color.image || product.images[idx] || product.images[0]} 
+                      alt={color.name} 
+                      className="w-full h-full object-cover" 
+                      onError={(e) => {
+                        (e.target as HTMLImageElement).src = 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="200" height="200"%3E%3Crect fill="%23f3f4f6" width="200" height="200"/%3E%3C/svg%3E';
+                      }}
+                    />
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Product Info */}
         <div className="space-y-6">
           <div>
-            <p className="text-sm text-gray-500 uppercase tracking-wide mb-2">{product.category}</p>
-            <h1 className="text-3xl lg:text-4xl mb-4">{product.name}</h1>
+            <p className="text-sm text-pink-400 uppercase tracking-wide mb-2">{product.category}</p>
+            <h1 className="text-3xl lg:text-4xl mb-4 text-white" style={{ fontFamily: "'Cormorant Garamond', serif" }}>
+              {product.name}
+            </h1>
             
             <div className="flex items-center gap-4 mb-4">
-              <p className="text-3xl">${product.price.toFixed(2)}</p>
+              <p className="text-4xl lg:text-5xl text-pink-400 font-bold">${product.price.toFixed(2)}</p>
               {product.originalPrice && (
-                <p className="text-xl text-gray-500 line-through">
+                <p className="text-xl text-gray-400 line-through">
                   ${product.originalPrice.toFixed(2)}
                 </p>
               )}
             </div>
 
-            <p className="text-gray-600 leading-relaxed">{product.description}</p>
+            <p className="text-gray-300 leading-relaxed">{product.description}</p>
           </div>
 
-          {/* Color Selection */}
-          <div>
-            <p className="mb-3">Color: <span>{selectedColor.name}</span></p>
-            <div className="flex gap-3">
-              {product.colors.map((color) => (
-                <button
-                  key={color.name}
-                  onClick={() => setSelectedColor(color)}
-                  className={`w-12 h-12 rounded-full border-2 transition-all ${
-                    selectedColor.name === color.name
-                      ? 'border-pink-600 scale-110'
-                      : 'border-gray-300 hover:border-gray-400'
-                  }`}
-                  style={{ backgroundColor: color.value }}
-                  aria-label={color.name}
-                />
-              ))}
+          {/* Size Selection - Compact Grid (Chip Style) */}
+          {product.sizes && product.sizes.length > 0 && (
+            <div>
+              <label className="block mb-3 text-gray-300">
+                Size: <span className="text-pink-400 font-semibold">{selectedSize || 'Select a size'}</span>
+              </label>
+              <div className="grid grid-cols-4 sm:grid-cols-5 md:grid-cols-6 gap-2">
+                {product.sizes.map((size) => (
+                  <button
+                    key={size}
+                    onClick={() => setSelectedSize(size)}
+                    className={`px-3 py-2 text-sm border rounded-lg transition-all font-medium ${
+                      selectedSize === size
+                        ? 'border-pink-400 bg-pink-500/20 text-pink-300 shadow-md shadow-pink-500/30'
+                        : 'border-white/20 bg-white/5 text-white hover:border-pink-400/50 hover:bg-white/10'
+                    }`}
+                  >
+                    {size}
+                  </button>
+                ))}
+              </div>
+              <Link to="/size-guide" className="text-sm text-pink-400 hover:text-pink-300 hover:underline mt-3 inline-block transition-colors duration-300">
+                Size Guide
+              </Link>
             </div>
-          </div>
-
-          {/* Size Selection */}
-          <div>
-            <p className="mb-3">Size: {selectedSize || 'Select a size'}</p>
-            <div className="grid grid-cols-4 gap-3">
-              {product.sizes.map((size) => (
-                <button
-                  key={size}
-                  onClick={() => setSelectedSize(size)}
-                  className={`py-3 px-4 border-2 rounded-md transition-all ${
-                    selectedSize === size
-                      ? 'border-pink-600 bg-pink-50 text-pink-600'
-                      : 'border-gray-300 hover:border-gray-400'
-                  }`}
-                >
-                  {size}
-                </button>
-              ))}
-            </div>
-            <Link to="/size-guide" className="text-sm text-pink-600 hover:underline mt-2 inline-block">
-              Size Guide
-            </Link>
-          </div>
+          )}
 
           {/* Quantity */}
           <div>
-            <p className="mb-3">Quantity</p>
+            <p className="mb-3 text-gray-300">Quantity</p>
             <div className="flex items-center gap-4">
               <button
                 onClick={() => setQuantity(Math.max(1, quantity - 1))}
-                className="p-2 border border-gray-300 rounded-md hover:bg-gray-50 transition-colors"
+                className="p-2 border border-white/20 bg-white/5 rounded-md hover:bg-white/10 hover:border-pink-400/50 text-white transition-all"
                 aria-label="Decrease quantity"
               >
                 <Minus size={20} />
               </button>
-              <span className="text-xl w-12 text-center">{quantity}</span>
+              <span className="text-xl w-12 text-center text-white font-semibold">{quantity}</span>
               <button
                 onClick={() => setQuantity(quantity + 1)}
-                className="p-2 border border-gray-300 rounded-md hover:bg-gray-50 transition-colors"
+                className="p-2 border border-white/20 bg-white/5 rounded-md hover:bg-white/10 hover:border-pink-400/50 text-white transition-all"
                 aria-label="Increase quantity"
               >
                 <Plus size={20} />
@@ -225,67 +215,79 @@ export function ProductDetail({ product, onAddToCart }: ProductDetailProps) {
           <div className="space-y-3">
             <button
               onClick={handleAddToCart}
-              className="w-full bg-black text-white py-4 rounded-md hover:bg-gray-800 transition-all transform hover:scale-105 shadow-lg"
+              className="w-full bg-gradient-to-r from-pink-500 via-rose-500 to-purple-600 text-white py-4 rounded-xl hover:shadow-2xl hover:shadow-pink-500/50 transition-all transform hover:scale-105 font-semibold text-lg"
             >
               Add to Cart
             </button>
             <button
-              onClick={() => setIsFavorite(!isFavorite)}
-              className="w-full border-2 border-gray-300 py-4 rounded-md hover:border-pink-600 hover:text-pink-600 transition-all flex items-center justify-center gap-2"
+              onClick={handleToggleFavorite}
+              className="w-full border-2 border-white/20 bg-white/5 py-4 rounded-xl hover:border-pink-400/50 hover:bg-white/10 transition-all flex items-center justify-center gap-2 text-white"
             >
-              <Heart size={20} className={isFavorite ? 'fill-pink-600 text-pink-600' : ''} />
-              {isFavorite ? 'Added to Favorites' : 'Add to Favorites'}
+              <Heart 
+                size={20} 
+                className={isFavorite ? 'fill-pink-400 text-pink-400' : 'text-gray-300'} 
+              />
+              <span className={isFavorite ? 'text-pink-400' : ''}>
+                {isFavorite ? 'Added to Favorites' : 'Add to Favorites'}
+              </span>
             </button>
           </div>
 
           {/* Features */}
-          <div className="grid grid-cols-2 gap-4 pt-6 border-t border-gray-200">
+          <div className="grid grid-cols-2 gap-4 pt-6 border-t border-white/10">
             <div className="flex items-start gap-3">
-              <Truck className="text-pink-600 flex-shrink-0" size={24} />
+              <Truck className="text-pink-400 flex-shrink-0" size={24} />
               <div>
-                <p className="text-sm">Free Shipping</p>
-                <p className="text-xs text-gray-500">On orders over $50</p>
+                <p className="text-sm text-white">Free Shipping</p>
+                <p className="text-xs text-gray-400">On orders over $50</p>
               </div>
             </div>
             <div className="flex items-start gap-3">
-              <RotateCcw className="text-pink-600 flex-shrink-0" size={24} />
+              <RotateCcw className="text-pink-400 flex-shrink-0" size={24} />
               <div>
-                <p className="text-sm">Easy Returns</p>
-                <p className="text-xs text-gray-500">30-day return policy</p>
+                <p className="text-sm text-white">Easy Returns</p>
+                <p className="text-xs text-gray-400">30-day return policy</p>
               </div>
             </div>
             <div className="flex items-start gap-3">
-              <Shield className="text-pink-600 flex-shrink-0" size={24} />
+              <Shield className="text-pink-400 flex-shrink-0" size={24} />
               <div>
-                <p className="text-sm">Secure Payment</p>
-                <p className="text-xs text-gray-500">100% secure checkout</p>
+                <p className="text-sm text-white">Secure Payment</p>
+                <p className="text-xs text-gray-400">100% secure checkout</p>
               </div>
             </div>
             <div className="flex items-start gap-3">
-              <Package className="text-pink-600 flex-shrink-0" size={24} />
+              <Package className="text-pink-400 flex-shrink-0" size={24} />
               <div>
-                <p className="text-sm">Premium Quality</p>
-                <p className="text-xs text-gray-500">Luxury materials</p>
+                <p className="text-sm text-white">Premium Quality</p>
+                <p className="text-xs text-gray-400">Luxury materials</p>
               </div>
             </div>
           </div>
 
           {/* Product Features */}
           {product.features.length > 0 && (
-            <div className="pt-6 border-t border-gray-200">
-              <h3 className="mb-4">Features</h3>
+            <div className="pt-6 border-t border-white/10">
+              <h3 className="mb-4 text-white text-xl" style={{ fontFamily: "'Cormorant Garamond', serif" }}>Features</h3>
               <ul className="space-y-2">
                 {product.features.map((feature, idx) => (
                   <li key={idx} className="flex items-start gap-2">
-                    <span className="text-pink-600 mt-1">•</span>
-                    <span className="text-gray-600">{feature}</span>
+                    <span className="text-pink-400 mt-1">•</span>
+                    <span className="text-gray-300">{feature}</span>
                   </li>
                 ))}
               </ul>
             </div>
           )}
         </div>
+        </div>
       </div>
+
+      {/* Load Font */}
+      <link
+        href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;600;700&display=swap"
+        rel="stylesheet"
+      />
     </div>
   );
 }

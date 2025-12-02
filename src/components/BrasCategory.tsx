@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { ChevronDown, SlidersHorizontal, X, Box } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Link } from 'react-router-dom';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from './ui/sheet';
 import { Slider } from './ui/slider';
+import { mockProducts } from '../data/mockProducts';
 
 // Enhanced Product Interface for Bras
 interface BraProduct {
@@ -21,8 +22,49 @@ interface BraProduct {
   has3DView?: boolean;
 }
 
-// Mock Bra Products placeholder – real products will be added later
-const braProducts: BraProduct[] = [];
+// Convert MockProduct to BraProduct format
+function convertToBraProduct(product: any): BraProduct {
+  // Extract band sizes and cup sizes from sizes array (e.g., "32A" -> band: 32, cup: "A")
+  const bandSizes: number[] = [];
+  const cupSizes: string[] = [];
+  
+  product.sizes?.forEach((size: string) => {
+    const match = size.match(/^(\d+)([A-Z]+)$/);
+    if (match) {
+      const band = parseInt(match[1]);
+      const cup = match[2];
+      if (!bandSizes.includes(band)) bandSizes.push(band);
+      if (!cupSizes.includes(cup)) cupSizes.push(cup);
+    }
+  });
+
+  // Determine style from subcategory or features
+  let style = 'push-up'; // default
+  if (product.subcategory) {
+    const subcat = product.subcategory.toLowerCase();
+    if (subcat.includes('push-up') || subcat.includes('pushup')) style = 'push-up';
+    else if (subcat.includes('tshirt') || subcat.includes('t-shirt')) style = 'tshirt';
+    else if (subcat.includes('bralette')) style = 'bralette';
+    else if (subcat.includes('wireless')) style = 'wireless';
+    else if (subcat.includes('full') || subcat.includes('coverage')) style = 'full-coverage';
+    else if (subcat.includes('plunge')) style = 'plunge';
+    else if (subcat.includes('balconette')) style = 'balconette';
+  }
+
+  return {
+    id: product.id,
+    name: product.name,
+    price: product.price,
+    originalPrice: product.originalPrice,
+    images: product.images || [],
+    colors: product.colors || [],
+    bandSizes: bandSizes.sort((a, b) => a - b),
+    cupSizes: cupSizes.sort(),
+    style: style,
+    isNew: product.isNew,
+    isBestseller: product.isBestseller,
+  };
+}
 
 // Product Card Component
 function BraProductCard({ product }: { product: BraProduct }) {
@@ -57,6 +99,9 @@ function BraProductCard({ product }: { product: BraProduct }) {
             src={product.images[currentImageIndex]}
             alt={product.name}
             className="w-full h-full object-cover transition-all duration-700 group-hover:scale-110"
+            onError={(e) => {
+              (e.target as HTMLImageElement).src = 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="400" height="600"%3E%3Crect fill="%23f3f4f6" width="400" height="600"/%3E%3Ctext fill="%239ca3af" font-family="Arial" font-size="16" x="200" y="300" text-anchor="middle" dominant-baseline="middle"%3ENo Image%3C/text%3E%3C/svg%3E';
+            }}
           />
 
           {/* Gradient Overlay on Hover */}
@@ -336,13 +381,38 @@ function FilterSidebar({
 export function BrasCategory() {
   const [sortBy, setSortBy] = useState<string>('featured');
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
+  const [braProducts, setBraProducts] = useState<BraProduct[]>([]);
+  const [loading, setLoading] = useState(true);
   const [filters, setFilters] = useState({
     bandSizes: [] as number[],
     cupSizes: [] as string[],
     styles: [] as string[],
     colors: [] as string[]
   });
-  const [priceRange, setPriceRange] = useState([0, 100]);
+  const [priceRange, setPriceRange] = useState([0, 200]);
+
+  // Load products from mock data (development)
+  // Images are loaded from public/products/ folder
+  useEffect(() => {
+    setLoading(true);
+    try {
+      // Filter mock products for Bras category
+      const brasProducts = mockProducts.filter(p => p.category === 'Bras');
+      const convertedProducts = brasProducts.map(convertToBraProduct);
+      setBraProducts(convertedProducts);
+      
+      // Update price range based on actual products
+      if (convertedProducts.length > 0) {
+        const prices = convertedProducts.map(p => p.price);
+        const maxPrice = Math.max(...prices);
+        setPriceRange([0, Math.ceil(maxPrice / 10) * 10]); // Round up to nearest 10
+      }
+    } catch (error) {
+      // Silently handle error - products will remain empty
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
   // Apply Filters
   const filteredProducts = braProducts.filter((product) => {
@@ -392,6 +462,17 @@ export function BrasCategory() {
         return 0;
     }
   });
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-gradient-to-b from-black via-purple-950/10 to-black pt-24 pb-12 px-4">
+        <div className="max-w-7xl mx-auto text-center py-20">
+          <div className="inline-block w-12 h-12 border-4 border-pink-500/30 border-t-pink-500 rounded-full animate-spin"></div>
+          <p className="mt-4 text-gray-400">Loading products...</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-black via-purple-950/10 to-black pt-24">
@@ -493,8 +574,22 @@ export function BrasCategory() {
             {/* Products Grid */}
             {braProducts.length === 0 ? (
               <div className="text-center py-20">
-                <p className="text-gray-400 text-lg mb-2">No products available yet.</p>
-                <p className="text-gray-500">Real products will be added here soon.</p>
+                <Box size={64} className="text-gray-600 mx-auto mb-4" />
+                <p className="text-gray-400 text-lg mb-2">No products found</p>
+                <p className="text-gray-500 text-sm mb-4">
+                  {loading ? 'Loading products...' : 'Make sure you have added products to Supabase.'}
+                </p>
+                {!loading && (
+                  <div className="text-left max-w-md mx-auto bg-white/5 p-4 rounded-lg border border-white/10">
+                    <p className="text-gray-300 text-sm mb-2 font-semibold">To add products:</p>
+                    <ol className="text-gray-400 text-xs space-y-1 list-decimal list-inside">
+                      <li>Go to Supabase Dashboard → SQL Editor</li>
+                      <li>Open the file <code className="text-pink-300">add_midnight_lace_product.sql</code></li>
+                      <li>Copy and run the SQL statement</li>
+                      <li>Refresh this page</li>
+                    </ol>
+                  </div>
+                )}
               </div>
             ) : sortedProducts.length > 0 ? (
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-8">

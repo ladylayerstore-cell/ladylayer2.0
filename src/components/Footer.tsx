@@ -1,7 +1,20 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Facebook, Instagram, Twitter, Mail, Heart, MapPin, Phone } from 'lucide-react';
 
 export function Footer() {
+  const [email, setEmail] = useState('');
+  const [subscribed, setSubscribed] = useState(false);
+
+  const handleSubscribe = (e: React.FormEvent) => {
+    e.preventDefault();
+    // In a real app, this would send to an API
+    if (email.trim()) {
+      setSubscribed(true);
+      setEmail('');
+      setTimeout(() => setSubscribed(false), 3000);
+    }
+  };
   return (
     <footer className="relative bg-gradient-to-b from-black via-purple-950/20 to-black border-t border-white/10">
       {/* Subtle gradient overlay */}
@@ -93,16 +106,22 @@ export function Footer() {
             <p className="text-gray-300 mb-6 leading-relaxed">
               Exclusive offers, style tips, and early access to new collections.
             </p>
-            <div className="space-y-3">
+            <form onSubmit={handleSubscribe} className="space-y-3">
               <input
                 type="email"
                 placeholder="Enter your email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                required
                 className="w-full px-5 py-3 bg-white/5 border border-white/20 rounded-full focus:outline-none focus:border-pink-400 focus:bg-white/10 text-white placeholder-gray-400 transition-all duration-300 backdrop-blur-sm"
               />
-              <button className="w-full bg-gradient-to-r from-pink-500 via-rose-500 to-purple-600 text-white px-6 py-3 rounded-full hover:scale-105 hover:shadow-lg hover:shadow-pink-500/50 transition-all duration-300">
-                Subscribe
+              <button
+                type="submit"
+                className="w-full bg-gradient-to-r from-pink-500 via-rose-500 to-purple-600 text-white px-6 py-3 rounded-full hover:scale-105 hover:shadow-lg hover:shadow-pink-500/50 transition-all duration-300"
+              >
+                {subscribed ? 'Subscribed!' : 'Subscribe'}
               </button>
-            </div>
+            </form>
           </div>
         </div>
 

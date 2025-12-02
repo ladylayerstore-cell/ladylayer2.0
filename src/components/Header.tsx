@@ -1,7 +1,9 @@
 import { useState, useEffect } from 'react';
 import { ShoppingCart, User, Menu, X, Heart, Search } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'motion/react';
+import { useAuth } from '../contexts/AuthContext';
+import { Search as SearchModal } from './Search';
 
 interface HeaderProps {
   cartItemCount?: number;
@@ -62,7 +64,10 @@ function MenuOverlay({ isOpen, onClose }: { isOpen: boolean; onClose: () => void
 
 export function Header({ cartItemCount = 0, onCartClick }: HeaderProps) {
   const [menuOpen, setMenuOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
+  const { isAuthenticated, wishlistItems } = useAuth();
+  const navigate = useNavigate();
 
   useEffect(() => {
     const handleScroll = () => {
@@ -71,6 +76,15 @@ export function Header({ cartItemCount = 0, onCartClick }: HeaderProps) {
     window.addEventListener('scroll', handleScroll);
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
+
+  const handleAccountClick = (e: React.MouseEvent) => {
+    e.preventDefault();
+    if (isAuthenticated) {
+      navigate('/account');
+    } else {
+      navigate('/login');
+    }
+  };
 
   return (
     <>
@@ -103,6 +117,7 @@ export function Header({ cartItemCount = 0, onCartClick }: HeaderProps) {
               <motion.button
                 whileHover={{ scale: 1.1 }}
                 whileTap={{ scale: 0.95 }}
+                onClick={() => setSearchOpen(true)}
                 className="w-11 h-11 rounded-full flex items-center justify-center hover:bg-white/10 transition-colors duration-300"
                 aria-label="Search"
               >
@@ -112,19 +127,31 @@ export function Header({ cartItemCount = 0, onCartClick }: HeaderProps) {
               <motion.button
                 whileHover={{ scale: 1.1 }}
                 whileTap={{ scale: 0.95 }}
-                className="w-11 h-11 rounded-full flex items-center justify-center hover:bg-white/10 transition-colors duration-300"
+                onClick={() => navigate('/wishlist')}
+                className="relative w-11 h-11 rounded-full flex items-center justify-center hover:bg-white/10 transition-colors duration-300"
                 aria-label="Wishlist"
               >
-                <Heart size={18} className="text-white/90" />
+                <Heart size={18} className={isAuthenticated && wishlistItems.length > 0 ? 'fill-pink-500 text-pink-500' : 'text-white/90'} />
+                {isAuthenticated && wishlistItems.length > 0 && (
+                  <motion.span
+                    initial={{ scale: 0 }}
+                    animate={{ scale: 1 }}
+                    className="absolute -top-1 -right-1 bg-gradient-to-br from-pink-500 to-rose-600 text-white text-xs rounded-full w-5 h-5 flex items-center justify-center shadow-lg shadow-pink-500/50"
+                  >
+                    {wishlistItems.length}
+                  </motion.span>
+                )}
               </motion.button>
               
-              <Link
-                to="/account"
+              <motion.button
+                whileHover={{ scale: 1.1 }}
+                whileTap={{ scale: 0.95 }}
+                onClick={handleAccountClick}
                 className="w-11 h-11 rounded-full flex items-center justify-center hover:bg-white/10 transition-colors duration-300"
-                aria-label="Account"
+                aria-label={isAuthenticated ? "Account" : "Login"}
               >
                 <User size={18} className="text-white/90" />
-              </Link>
+              </motion.button>
               
               <motion.button
                 whileHover={{ scale: 1.1 }}
@@ -161,6 +188,9 @@ export function Header({ cartItemCount = 0, onCartClick }: HeaderProps) {
 
       {/* Fullscreen Menu */}
       <MenuOverlay isOpen={menuOpen} onClose={() => setMenuOpen(false)} />
+
+      {/* Search Modal */}
+      <Search isOpen={searchOpen} onClose={() => setSearchOpen(false)} />
 
       {/* Load Cormorant Garamond Font */}
       <link

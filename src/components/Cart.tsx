@@ -74,7 +74,18 @@ export function Cart({ isOpen, onClose, items, onUpdateQuantity, onRemoveItem }:
                 <div key={`${item.id}-${item.color}-${item.size}`} className="flex gap-4 p-4 bg-white/5 rounded-2xl border border-white/10 backdrop-blur-sm hover:bg-white/10 transition-all duration-300">
                   {/* Image */}
                   <div className="w-24 h-32 bg-gradient-to-br from-purple-900/20 to-pink-900/20 rounded-xl overflow-hidden flex-shrink-0 border border-white/10">
-                    <img src={item.image} alt={item.name} className="w-full h-full object-cover" />
+                    {item.image ? (
+                      <img 
+                        src={item.image} 
+                        alt={item.name} 
+                        className="w-full h-full object-cover"
+                        onError={(e) => {
+                          (e.target as HTMLImageElement).src = 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="100" height="100"%3E%3Crect fill="%23f3f4f6" width="100" height="100"/%3E%3Ctext fill="%239ca3af" font-family="Arial" font-size="14" x="50" y="50" text-anchor="middle" dominant-baseline="middle"%3ENo Image%3C/text%3E%3C/svg%3E';
+                        }}
+                      />
+                    ) : (
+                      <div className="w-full h-full flex items-center justify-center text-gray-400 text-xs">No Image</div>
+                    )}
                   </div>
 
                   {/* Details */}

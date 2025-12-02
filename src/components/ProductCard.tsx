@@ -1,7 +1,8 @@
 import { Heart } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { motion } from 'motion/react';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import { useAuth } from '../contexts/AuthContext';
 
 interface ProductCardProps {
   id: string;
@@ -24,8 +25,28 @@ export function ProductCard({
   sizes = [],
   category
 }: ProductCardProps) {
-  const [isFavorite, setIsFavorite] = useState(false);
+  const { isInWishlist, addToWishlist, removeFromWishlist, isAuthenticated } = useAuth();
+  const [isFavorite, setIsFavorite] = useState(isInWishlist(id));
   const [isHovered, setIsHovered] = useState(false);
+
+  useEffect(() => {
+    setIsFavorite(isInWishlist(id));
+  }, [id, isInWishlist]);
+
+  const handleToggleFavorite = async (e: React.MouseEvent) => {
+    e.preventDefault();
+    if (!isAuthenticated) {
+      alert('Please login to add items to your wishlist');
+      return;
+    }
+
+    if (isFavorite) {
+      await removeFromWishlist(id);
+    } else {
+      await addToWishlist(id);
+    }
+    setIsFavorite(!isFavorite);
+  };
 
   const discount = originalPrice ? Math.round(((originalPrice - price) / originalPrice) * 100) : 0;
 
@@ -39,23 +60,28 @@ export function ProductCard({
       onMouseLeave={() => setIsHovered(false)}
     >
       <Link to={`/product/${id}`} className="block">
-        {/* Image Container */}
-        <div className="relative aspect-[3/4] bg-gradient-to-br from-purple-900/20 to-pink-900/20 rounded-2xl overflow-hidden mb-4 border border-white/10 backdrop-blur-sm">
-          <img
-            src={image}
-            alt={name}
-            className="w-full h-full object-cover transition-all duration-700 group-hover:scale-110"
-          />
-          
-          {/* Gradient Overlay on Hover */}
-          <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500"></div>
+        {/* Image Container - White Card Style */}
+        <div className="relative mb-4">
+          {/* White Card Container */}
+          <div className="bg-white rounded-2xl p-4 shadow-xl shadow-black/20 transition-all duration-300 group-hover:shadow-2xl group-hover:shadow-black/30">
+            <div className="relative aspect-[3/4] overflow-hidden rounded-lg">
+              <img
+                src={image}
+                alt={name}
+                className="w-full h-full object-contain transition-all duration-700 group-hover:scale-105"
+                onError={(e) => {
+                  (e.target as HTMLImageElement).src = 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="400" height="600"%3E%3Crect fill="%23f3f4f6" width="400" height="600"/%3E%3Ctext fill="%239ca3af" font-family="Arial" font-size="16" x="200" y="300" text-anchor="middle" dominant-baseline="middle"%3ENo Image%3C/text%3E%3C/svg%3E';
+                }}
+              />
+            </div>
+          </div>
           
           {/* Discount Badge */}
           {discount > 0 && (
             <motion.div
               initial={{ scale: 0 }}
               animate={{ scale: 1 }}
-              className="absolute top-4 left-4 bg-gradient-to-r from-pink-500 to-rose-600 text-white px-4 py-1.5 rounded-full shadow-lg shadow-pink-500/50"
+              className="absolute top-6 left-6 z-10 bg-gradient-to-r from-red-600 to-pink-600 text-white px-3 py-1.5 rounded-full shadow-lg text-xs font-semibold"
             >
               {discount}% OFF
             </motion.div>
@@ -65,11 +91,8 @@ export function ProductCard({
           <motion.button
             whileHover={{ scale: 1.1 }}
             whileTap={{ scale: 0.95 }}
-            onClick={(e) => {
-              e.preventDefault();
-              setIsFavorite(!isFavorite);
-            }}
-            className="absolute top-4 right-4 p-2.5 bg-black/50 backdrop-blur-md rounded-full shadow-lg hover:bg-black/70 transition-all duration-300 border border-white/20"
+            onClick={handleToggleFavorite}
+            className="absolute top-6 right-6 z-10 p-2 bg-black/50 backdrop-blur-md rounded-full shadow-lg hover:bg-black/70 transition-all duration-300 border border-white/20"
             aria-label="Add to favorites"
           >
             <Heart
@@ -83,17 +106,14 @@ export function ProductCard({
             <motion.div
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
-              className="absolute bottom-4 left-4 right-4"
+              className="absolute bottom-6 left-6 right-6 z-10"
             >
-              <button
-                onClick={(e) => {
-                  e.preventDefault();
-                  // Add to cart logic
-                }}
-                className="w-full bg-gradient-to-r from-pink-500 via-rose-500 to-purple-600 text-white py-3 rounded-full hover:scale-105 hover:shadow-lg hover:shadow-pink-500/50 transition-all duration-300"
+              <Link
+                to={`/product/${id}`}
+                className="block w-full bg-gradient-to-r from-pink-500 via-rose-500 to-purple-600 text-white py-2.5 rounded-full hover:scale-105 hover:shadow-lg hover:shadow-pink-500/50 transition-all duration-300 text-sm font-semibold text-center"
               >
                 Quick Add
-              </button>
+              </Link>
             </motion.div>
           )}
         </div>
@@ -128,7 +148,7 @@ export function ProductCard({
 
           {/* Price */}
           <div className="flex items-center gap-2">
-            <p className="text-lg text-white">${price.toFixed(2)}</p>
+            <p className="text-xl text-pink-400 font-bold">${price.toFixed(2)}</p>
             {originalPrice && (
               <p className="text-sm text-gray-500 line-through">
                 ${originalPrice.toFixed(2)}
